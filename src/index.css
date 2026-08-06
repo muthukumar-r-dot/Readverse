@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-paper text-ink font-sans;
+  }
+  ::selection {
+    @apply bg-forest/20;
+  }
+  *:focus-visible {
+    outline: 2px solid #3B6E52;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .input {
+    @apply w-full bg-paper border border-line rounded-lg px-3 py-2 text-sm focus:border-forest transition-colors;
+  }
+  .textarea {
+    @apply w-full bg-paper border border-line rounded-lg px-3 py-2 text-sm focus:border-forest transition-colors resize-none;
+  }
+  .btn-primary {
+    @apply px-4 py-2 text-sm rounded-lg bg-forest hover:bg-forest-dark text-white transition-colors font-medium;
+  }
+  .btn-secondary {
+    @apply px-4 py-2 text-sm rounded-lg border border-line hover:bg-paper transition-colors font-medium;
+  }
+  .btn-danger {
+    @apply px-4 py-2 text-sm rounded-lg border border-rose/30 text-rose hover:bg-rose-light transition-colors font-medium;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background: #D4CDB8;
+    border-radius: 8px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Catalog card tab notch */
+.catalog-tab {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
