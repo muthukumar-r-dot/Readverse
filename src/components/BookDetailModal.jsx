@@ -2,8 +2,10 @@ import React from 'react'
 import Modal from './Modal.jsx'
 import StatusBadge from './StatusBadge.jsx'
 import { genreColor } from '../utils/genreColor.js'
+import { useAuth } from '../context/AuthContext.jsx'
 
 export default function BookDetailModal({ book, onClose, onEdit, onDelete, onIssue, onReturn }) {
+  const { isAdmin } = useAuth()
   const color = genreColor(book.genre)
   return (
     <Modal onClose={onClose} maxWidth="max-w-xl">
@@ -58,7 +60,7 @@ export default function BookDetailModal({ book, onClose, onEdit, onDelete, onIss
             </dl>
           </div>
         )}
-
+      {isAdmin && (
         <div className="mt-6 flex flex-wrap gap-2.5">
           {book.borrowStatus === 'Available' ? (
             <button onClick={() => onIssue(book)} className="btn-primary">
@@ -76,6 +78,7 @@ export default function BookDetailModal({ book, onClose, onEdit, onDelete, onIss
             Delete
           </button>
         </div>
+      )}  
       </div>
     </Modal>
   )

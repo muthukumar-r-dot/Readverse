@@ -9,8 +9,10 @@ import BookDetailModal from './components/BookDetailModal.jsx'
 import BookFormModal from './components/BookFormModal.jsx'
 import IssueModal from './components/IssueModal.jsx'
 import ConfirmDialog from './components/ConfirmDialog.jsx'
+import { useAuth } from './context/AuthContext.jsx'
 
 export default function App() {
+  const { isAdmin } = useAuth()
   const { books, stats, addBook, updateBook, deleteBook, issueBook, returnBook } = useBooks()
 
   const [search, setSearch] = useState('')
@@ -60,6 +62,7 @@ export default function App() {
       <Sidebar
         stats={stats}
         filter={filter}
+        isAdmin={isAdmin}
         onFilterChange={(f) => { setFilter(f); setSidebarOpen(false) }}
         onAddBook={() => { setFormBook(null); setSidebarOpen(false) }}
         isOpen={sidebarOpen}
@@ -99,6 +102,7 @@ export default function App() {
         <BookDetailModal
           book={liveSelectedBook}
           onClose={() => setSelectedBook(null)}
+          isAdmin={isAdmin}
           onEdit={(b) => setFormBook(b)}
           onDelete={(b) => setConfirmAction({ type: 'delete', book: b })}
           onIssue={(b) => setIssuingBook(b)}

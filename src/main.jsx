@@ -2,14 +2,42 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import { BooksProvider } from './context/BooksContext.jsx'
+import { AuthProvider, useAuth } from './context/AuthContext.jsx'
+import LoginForm from './components/LoginForm.jsx'
 import './index.css'
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
+// Gatekeeper: books RLS requires an authenticated session (see
+// books_select_authenticated policy), so the catalog can't render at
+// all until someone is signed in. Shows a spinner while the session is
+// being resolved, the login form if signed out, and the app once signed in.
+function AuthGate() {
+  const { isAuthenticated, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-inkfaint text-sm">Loading…</p>
+      </div>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return <LoginForm />
+  }
+
+  return (
     <BooksProvider>
       <App />
     </BooksProvider>
-  </React.StrictMode>,
+  )
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <AuthProvider>
+      <AuthGate />
+    </AuthProvider>
+  </React.StrictMode>
 )
 
 if ('serviceWorker' in navigator) {

@@ -6,7 +6,7 @@ const FILTERS = [
   { key: 'borrowed', label: 'Borrowed' },
 ]
 
-export default function Sidebar({ stats, filter, onFilterChange, onAddBook, isOpen, onClose }) {
+export default function Sidebar({ stats, filter, onFilterChange, onAddBook, isOpen, onClose, isAdmin }) {
   return (
     <>
       {isOpen && (
@@ -64,6 +64,7 @@ export default function Sidebar({ stats, filter, onFilterChange, onAddBook, isOp
           </ul>
         </nav>
 
+      {isAdmin && (  
         <div className="p-4 border-t border-white/10">
           <button
             onClick={onAddBook}
@@ -72,6 +73,7 @@ export default function Sidebar({ stats, filter, onFilterChange, onAddBook, isOp
             + Add a book
           </button>
         </div>
+      )}  
       </aside>
     </>
   )
