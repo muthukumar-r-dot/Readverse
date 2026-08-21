@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import { BooksProvider } from './context/BooksContext.jsx'
+import { WishlistProvider } from './context/WishlistContext.jsx'
 import { AuthProvider, useAuth } from './context/AuthContext.jsx'
 import LoginForm from './components/LoginForm.jsx'
 import './index.css'
@@ -27,7 +28,9 @@ function AuthGate() {
 
   return (
     <BooksProvider>
-      <App />
+      <WishlistProvider>
+        <App />
+      </WishlistProvider>
     </BooksProvider>
   )
 }
