@@ -24,7 +24,7 @@ export default function App() {
     deleteBook,
     issueBook,
     returnBook,
-    refreshBooks,
+    refresh: refreshBooks,
   } = useBooks()
 
   const {
@@ -47,7 +47,6 @@ export default function App() {
   const [selectedBook, setSelectedBook] = useState(null)
   const [selectedWishlist, setSelectedWishlist] = useState(null)
 
-  // Library book form
   // undefined = closed
   // null = add
   // object = edit
@@ -57,9 +56,9 @@ export default function App() {
 
   const [confirmAction, setConfirmAction] = useState(null)
 
-  // --------------------------------------------------
+  // ============================================================
   // LIBRARY FILTER
-  // --------------------------------------------------
+  // ============================================================
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -82,7 +81,9 @@ export default function App() {
       if (!q) return true
 
       return (
-        b.title.toLowerCase().includes(q) ||
+        (b.title || '')
+          .toLowerCase()
+          .includes(q) ||
         (b.author || '')
           .toLowerCase()
           .includes(q)
@@ -90,9 +91,9 @@ export default function App() {
     })
   }, [books, search, filter])
 
-  // --------------------------------------------------
+  // ============================================================
   // WISHLIST FILTER
-  // --------------------------------------------------
+  // ============================================================
 
   const filteredWishlist = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -101,7 +102,7 @@ export default function App() {
 
     return wishlist.filter((item) => {
       return (
-        item.title
+        (item.title || '')
           .toLowerCase()
           .includes(q) ||
         (item.author || '')
@@ -111,9 +112,9 @@ export default function App() {
     })
   }, [wishlist, search])
 
-  // --------------------------------------------------
-  // LIVE LIBRARY BOOK
-  // --------------------------------------------------
+  // ============================================================
+  // LIVE SELECTED BOOK
+  // ============================================================
 
   const liveSelectedBook = selectedBook
     ? books.find(
@@ -121,70 +122,106 @@ export default function App() {
       ) || null
     : null
 
-  // --------------------------------------------------
+  // ============================================================
   // LIBRARY SAVE
-  // --------------------------------------------------
+  // ============================================================
 
   const handleSaveForm = async (data) => {
-    if (formBook) {
-      await updateBook(formBook.dbId || formBook.id, data)
-    } else {
-      await addBook(data)
-    }
+    try {
+      if (formBook) {
+        // BooksContext expects RV-001 style UI ID
+        await updateBook(formBook.id, data)
+      } else {
+        await addBook(data)
+      }
 
-    setFormBook(undefined)
+      setFormBook(undefined)
+    } catch (error) {
+      console.error(
+        'Failed to save book:',
+        error
+      )
+
+      alert(
+        error?.message ||
+          'Failed to save book.'
+      )
+    }
   }
 
-  // --------------------------------------------------
+  // ============================================================
   // WISHLIST ADD
-  // --------------------------------------------------
+  // ============================================================
 
   const handleAddWishlist = async (data) => {
-    await addWishlist(data)
-    setShowWishlistForm(false)
+    try {
+      await addWishlist(data)
+      setShowWishlistForm(false)
+    } catch (error) {
+      console.error(
+        'Failed to add wishlist item:',
+        error
+      )
+
+      alert(
+        error?.message ||
+          'Failed to add wishlist item.'
+      )
+    }
   }
 
-  // --------------------------------------------------
+  // ============================================================
   // WISHLIST EDIT
-  // --------------------------------------------------
+  // ============================================================
 
   const handleWishlistSave = async (data) => {
     if (!selectedWishlist) return
 
     try {
-      const updated = await updateWishlist(
-        selectedWishlist.dbId,
+      // WishlistContext expects UI ID = WL-001
+      await updateWishlist(
+        selectedWishlist.id,
         data
       )
 
-      setSelectedWishlist(updated)
+      // Keep modal data in sync
+      setSelectedWishlist((prev) => ({
+        ...prev,
+        ...data,
+      }))
     } catch (error) {
       console.error(
         'Failed to update wishlist item:',
         error
       )
+
       alert(
         error?.message ||
           'Failed to update wishlist item.'
       )
+
+      throw error
     }
   }
 
-  // --------------------------------------------------
-  // MOVE WISHLIST → LIBRARY
-  // --------------------------------------------------
+  // ============================================================
+  // MOVE WISHLIST -> LIBRARY
+  // ============================================================
 
   const handleMoveToLibrary = async () => {
     if (!selectedWishlist) return
 
+    const itemTitle =
+      selectedWishlist.title
+
     try {
+      // WishlistContext expects UI ID = WL-001
       await moveToLibrary(
-        selectedWishlist.dbId
+        selectedWishlist.id
       )
 
       setSelectedWishlist(null)
 
-      // Refresh both sides
       await refreshWishlist()
 
       if (refreshBooks) {
@@ -192,7 +229,7 @@ export default function App() {
       }
 
       alert(
-        `"${selectedWishlist.title}" has been added to My Library.`
+        `"${itemTitle}" has been added to My Library.`
       )
     } catch (error) {
       console.error(
@@ -207,16 +244,17 @@ export default function App() {
     }
   }
 
-  // --------------------------------------------------
+  // ============================================================
   // DELETE WISHLIST
-  // --------------------------------------------------
+  // ============================================================
 
   const handleDeleteWishlist = async () => {
     if (!selectedWishlist) return
 
     try {
+      // WishlistContext expects UI ID = WL-001
       await removeWishlist(
-        selectedWishlist.dbId
+        selectedWishlist.id
       )
 
       setSelectedWishlist(null)
@@ -233,27 +271,37 @@ export default function App() {
     }
   }
 
-  // --------------------------------------------------
-  // CONFIRM
-  // --------------------------------------------------
+  // ============================================================
+  // CONFIRM ACTION
+  // ============================================================
 
   const handleConfirm = async () => {
     if (!confirmAction) return
 
     try {
+      // --------------------------------------------------------
+      // DELETE LIBRARY BOOK
+      // --------------------------------------------------------
       if (confirmAction.type === 'delete') {
+        // IMPORTANT:
+        // BooksContext expects RV-001 style UI ID.
+        // DO NOT pass dbId UUID here.
         await deleteBook(
-          confirmAction.book.dbId ||
-            confirmAction.book.id
+          confirmAction.book.id
         )
 
         setSelectedBook(null)
       }
 
+      // --------------------------------------------------------
+      // RETURN BOOK
+      // --------------------------------------------------------
       if (confirmAction.type === 'return') {
+        // IMPORTANT:
+        // BooksContext.returnBook() expects
+        // book.id (RV-001), not activeLoanId.
         await returnBook(
-          confirmAction.book.activeLoanId ||
-            confirmAction.book.id
+          confirmAction.book.id
         )
       }
     } catch (error) {
@@ -266,21 +314,21 @@ export default function App() {
         error?.message ||
           'Action failed.'
       )
+    } finally {
+      setConfirmAction(null)
     }
-
-    setConfirmAction(null)
   }
 
-  // --------------------------------------------------
+  // ============================================================
   // UI
-  // --------------------------------------------------
+  // ============================================================
 
   return (
     <div className="min-h-screen flex">
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* SIDEBAR */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       <Sidebar
         stats={stats}
@@ -325,9 +373,9 @@ export default function App() {
         }
       />
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* MAIN */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       <div className="flex-1 min-w-0">
 
@@ -348,9 +396,9 @@ export default function App() {
 
         <main className="px-5 sm:px-8 py-6">
 
-          {/* ================================================= */}
+          {/* ================================================== */}
           {/* WISHLIST */}
-          {/* ================================================= */}
+          {/* ================================================== */}
 
           {showWishlist ? (
             <>
@@ -391,7 +439,10 @@ export default function App() {
                   {filteredWishlist.map(
                     (item) => (
                       <WishlistCard
-                        key={item.dbId || item.id}
+                        key={
+                          item.dbId ||
+                          item.id
+                        }
                         item={item}
                         isAdmin={isAdmin}
                         onOpen={() =>
@@ -450,9 +501,9 @@ export default function App() {
         </main>
       </div>
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* LIBRARY BOOK DETAIL */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       {liveSelectedBook && (
         <BookDetailModal
@@ -486,9 +537,9 @@ export default function App() {
         />
       )}
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* LIBRARY FORM */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       {formBook !== undefined && (
         <BookFormModal
@@ -500,9 +551,9 @@ export default function App() {
         />
       )}
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* WISHLIST ADD FORM */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       {showWishlistForm && (
         <WishlistFormModal
@@ -513,9 +564,9 @@ export default function App() {
         />
       )}
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* WISHLIST DETAIL */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       {selectedWishlist && (
         <WishlistDetailModal
@@ -532,9 +583,9 @@ export default function App() {
         />
       )}
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* ISSUE BOOK */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       {issuingBook && (
         <IssueModal
@@ -546,9 +597,9 @@ export default function App() {
         />
       )}
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* DELETE CONFIRM */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       {confirmAction &&
         confirmAction.type === 'delete' && (
@@ -564,9 +615,9 @@ export default function App() {
           />
         )}
 
-      {/* ================================================= */}
+      {/* ====================================================== */}
       {/* RETURN CONFIRM */}
-      {/* ================================================= */}
+      {/* ====================================================== */}
 
       {confirmAction &&
         confirmAction.type === 'return' && (
@@ -603,7 +654,8 @@ function WishlistCard({
       <div className="flex items-start justify-between gap-3">
 
         <span className="font-mono text-[11px] tracking-wide text-indigo bg-indigo/5 px-2 py-1 rounded">
-          {item.wishlistCode || item.id}
+          {item.wishlistCode ||
+            item.id}
         </span>
 
         <span className="text-rose text-lg">
@@ -617,7 +669,8 @@ function WishlistCard({
       </h3>
 
       <p className="text-sm text-inkfaint mt-1">
-        {item.author || 'Unknown author'}
+        {item.author ||
+          'Unknown author'}
       </p>
 
       <div className="flex flex-wrap gap-2 mt-4">
@@ -655,16 +708,20 @@ function WishlistDetailModal({
   onDelete,
   onMoveToLibrary,
 }) {
-  const [editing, setEditing] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [editing, setEditing] =
+    useState(false)
 
-  const [form, setForm] = useState({
-    title: item.title || '',
-    author: item.author || '',
-    genre: item.genre || '',
-    language: item.language || '',
-    notes: item.notes || '',
-  })
+  const [saving, setSaving] =
+    useState(false)
+
+  const [form, setForm] =
+    useState({
+      title: item.title || '',
+      author: item.author || '',
+      genre: item.genre || '',
+      language: item.language || '',
+      notes: item.notes || '',
+    })
 
   const handleChange = (e) => {
     const {
@@ -708,7 +765,8 @@ function WishlistDetailModal({
 
           <div>
             <span className="font-mono text-xs text-indigo">
-              {item.wishlistCode || item.id}
+              {item.wishlistCode ||
+                item.id}
             </span>
 
             <h2 className="font-display text-2xl mt-1">
@@ -773,15 +831,19 @@ function WishlistDetailModal({
                   <option value="">
                     Select genre
                   </option>
+
                   <option value="Fiction">
                     Fiction
                   </option>
+
                   <option value="Non Fiction">
                     Non Fiction
                   </option>
+
                   <option value="Essay">
                     Essay
                   </option>
+
                   <option value="Poem">
                     Poem
                   </option>
@@ -802,9 +864,11 @@ function WishlistDetailModal({
                   <option value="">
                     Select language
                   </option>
+
                   <option value="Tamil">
                     Tamil
                   </option>
+
                   <option value="English">
                     English
                   </option>

@@ -85,15 +85,14 @@ export async function fetchBooks() {
     throw loansError
   }
 
-  const loanByBookId =
-    new Map(
-      activeLoans.map((loan) => [
-        loan.book_id,
-        loan,
-      ])
-    )
+  const loanByBookId = new Map(
+    (activeLoans || []).map((loan) => [
+      loan.book_id,
+      loan,
+    ])
+  )
 
-  return books.map((book) =>
+  return (books || []).map((book) =>
     mapDbBookToUi(
       book,
       loanByBookId.get(book.id)
@@ -101,9 +100,7 @@ export async function fetchBooks() {
   )
 }
 
-export async function fetchLoanHistory(
-  dbId
-) {
+export async function fetchLoanHistory(dbId) {
   const {
     data,
     error,
@@ -119,22 +116,12 @@ export async function fetchLoanHistory(
     throw error
   }
 
-  return data
+  return data || []
 }
 
 // =====================================================================
 // NEXT BOOK CODE
 // =====================================================================
-//
-// This is only used when there is no soft-deleted RV code to reuse.
-//
-// Example:
-// RV-001
-// RV-002
-// RV-003
-//
-// If all codes are occupied, next becomes RV-004.
-//
 
 async function nextBookCode() {
   const {
@@ -148,62 +135,39 @@ async function nextBookCode() {
     throw error
   }
 
-  const usedNumbers =
-    new Set()
+  const usedNumbers = new Set()
 
   for (const row of data || []) {
-    const match =
-      /^RV-(\d+)$/.exec(
-        row.book_code || ''
-      )
+    const match = /^RV-(\d+)$/.exec(
+      row.book_code || ''
+    )
 
     if (match) {
       usedNumbers.add(
-        parseInt(
-          match[1],
-          10
-        )
+        parseInt(match[1], 10)
       )
     }
   }
 
   let nextNumber = 1
 
-  while (
-    usedNumbers.has(nextNumber)
-  ) {
+  while (usedNumbers.has(nextNumber)) {
     nextNumber++
   }
 
-  return `RV-${String(
-    nextNumber
-  ).padStart(3, '0')}`
+  return `RV-${String(nextNumber).padStart(3, '0')}`
 }
 
 // =====================================================================
-// BOOK WRITES
-// =====================================================================
-
-// ---------------------------------------------------------------------
 // ADD BOOK
-// ---------------------------------------------------------------------
-//
-// IMPORTANT:
-// deleteBook() is soft delete.
-//
-// Therefore, if RV-286 was deleted,
-// its database row still exists with:
-//
-// is_active = false
-//
-// We reuse that row instead of inserting another RV-286.
-//
-// This prevents duplicate book_code problems.
-// ---------------------------------------------------------------------
+// =====================================================================
 
 export async function addBook(data) {
   // ---------------------------------------------------------------
-  // Find soft-deleted RV book codes.
+  // Find soft-deleted RV codes and reuse the highest one.
+  // Example:
+  // RV-286 deleted
+  // New book -> RV-286
   // ---------------------------------------------------------------
 
   const {
@@ -221,23 +185,9 @@ export async function addBook(data) {
     throw inactiveError
   }
 
-  // ---------------------------------------------------------------
-  // Pick the highest deleted RV code.
-  //
-  // Example:
-  // RV-286 deleted
-  // RV-275 deleted
-  //
-  // New book -> RV-286
-  //
-  // This is the behavior you wanted.
-  // ---------------------------------------------------------------
-
   let reusableBook = null
 
-  for (
-    const book of inactiveBooks || []
-  ) {
+  for (const book of inactiveBooks || []) {
     if (
       /^RV-\d+$/.test(
         book.book_code || ''
@@ -247,10 +197,6 @@ export async function addBook(data) {
       break
     }
   }
-
-  // ---------------------------------------------------------------
-  // Common book payload
-  // ---------------------------------------------------------------
 
   const payload = {
     title:
@@ -292,7 +238,7 @@ export async function addBook(data) {
   }
 
   // ---------------------------------------------------------------
-  // REUSE DELETED BOOK
+  // REUSE SOFT-DELETED BOOK
   // ---------------------------------------------------------------
 
   if (reusableBook) {
@@ -304,10 +250,16 @@ export async function addBook(data) {
       .update(payload)
       .eq('id', reusableBook.id)
       .select()
-      .single()
+      .maybeSingle()
 
     if (error) {
       throw error
+    }
+
+    if (!restored) {
+      throw new Error(
+        'Failed to restore deleted book.'
+      )
     }
 
     return mapDbBookToUi(
@@ -317,16 +269,7 @@ export async function addBook(data) {
   }
 
   // ---------------------------------------------------------------
-  // NO SOFT-DELETED BOOK
-  // ---------------------------------------------------------------
-  //
-  // Create a completely new code.
-  //
-  // Example:
-  // RV-001 ... RV-286
-  //
-  // If none are deleted:
-  // next available code is selected.
+  // CREATE NEW BOOK
   // ---------------------------------------------------------------
 
   const book_code =
@@ -342,10 +285,16 @@ export async function addBook(data) {
       book_code,
     })
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) {
     throw error
+  }
+
+  if (!inserted) {
+    throw new Error(
+      'Failed to create book.'
+    )
   }
 
   return mapDbBookToUi(
@@ -354,9 +303,9 @@ export async function addBook(data) {
   )
 }
 
-// ---------------------------------------------------------------------
+// =====================================================================
 // UPDATE BOOK
-// ---------------------------------------------------------------------
+// =====================================================================
 
 export async function updateBook(
   dbId,
@@ -421,26 +370,26 @@ export async function updateBook(
     .update(payload)
     .eq('id', dbId)
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) {
     throw error
   }
 
+  if (!data) {
+    throw new Error(
+      'Book not found or could not be updated.'
+    )
+  }
+
   return data
 }
 
-// ---------------------------------------------------------------------
+// =====================================================================
 // DELETE BOOK
-// ---------------------------------------------------------------------
-//
-// Soft delete only.
-// The row stays in Supabase so its RV code can be reused later.
-//
+// =====================================================================
 
-export async function deleteBook(
-  dbId
-) {
+export async function deleteBook(dbId) {
   const {
     error,
   } = await supabase
@@ -455,9 +404,9 @@ export async function deleteBook(
   }
 }
 
-// ---------------------------------------------------------------------
+// =====================================================================
 // ISSUE BOOK
-// ---------------------------------------------------------------------
+// =====================================================================
 
 export async function issueBook(
   dbId,
@@ -499,18 +448,24 @@ export async function issueBook(
     .from('loans')
     .insert(payload)
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) {
     throw error
   }
 
+  if (!data) {
+    throw new Error(
+      'Failed to issue book.'
+    )
+  }
+
   return data
 }
 
-// ---------------------------------------------------------------------
+// =====================================================================
 // RETURN BOOK
-// ---------------------------------------------------------------------
+// =====================================================================
 
 export async function returnBook(
   activeLoanId
@@ -546,16 +501,12 @@ export async function returnBook(
 // WISHLIST
 // =====================================================================
 
-function mapDbWishlistToUi(
-  item
-) {
+function mapDbWishlistToUi(item) {
   return {
-    // UI ID = WL-001
     id:
       item.wishlist_code ||
       item.id,
 
-    // Real Supabase UUID
     dbId:
       item.id,
 
@@ -618,9 +569,7 @@ async function nextWishlistCode() {
 
   let max = 0
 
-  for (
-    const row of data || []
-  ) {
+  for (const row of data || []) {
     const match =
       /^WL-(\d+)$/.exec(
         row.wishlist_code || ''
@@ -629,10 +578,7 @@ async function nextWishlistCode() {
     if (match) {
       max = Math.max(
         max,
-        parseInt(
-          match[1],
-          10
-        )
+        parseInt(match[1], 10)
       )
     }
   }
@@ -663,7 +609,7 @@ export async function fetchWishlistItems() {
     throw error
   }
 
-  return data.map(
+  return (data || []).map(
     mapDbWishlistToUi
   )
 }
@@ -722,10 +668,16 @@ export async function addWishlistItem(
     .from('wishlist_items')
     .insert(payload)
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) {
     throw error
+  }
+
+  if (!inserted) {
+    throw new Error(
+      'Failed to add wishlist item.'
+    )
   }
 
   return mapDbWishlistToUi(
@@ -774,24 +726,47 @@ export async function updateWishlistItem(
   }
 
   // ---------------------------------------------------------------
-  // UI sends WL-001.
-  // Find the real Supabase UUID.
+  // Accept either WL-001 or real UUID
   // ---------------------------------------------------------------
 
+  let wishlistItem = null
+
   const {
-    data: wishlistItem,
-    error: findError,
+    data: byId,
+    error: byIdError,
   } = await supabase
     .from('wishlist_items')
     .select('id')
-    .eq(
-      'wishlist_code',
-      wishlistId
-    )
-    .single()
+    .eq('id', wishlistId)
+    .maybeSingle()
 
-  if (findError) {
-    throw findError
+  if (byIdError) {
+    throw byIdError
+  }
+
+  if (byId) {
+    wishlistItem = byId
+  } else {
+    const {
+      data: byCode,
+      error: byCodeError,
+    } = await supabase
+      .from('wishlist_items')
+      .select('id')
+      .eq('wishlist_code', wishlistId)
+      .maybeSingle()
+
+    if (byCodeError) {
+      throw byCodeError
+    }
+
+    wishlistItem = byCode
+  }
+
+  if (!wishlistItem) {
+    throw new Error(
+      `Wishlist item "${wishlistId}" not found.`
+    )
   }
 
   const {
@@ -800,15 +775,18 @@ export async function updateWishlistItem(
   } = await supabase
     .from('wishlist_items')
     .update(payload)
-    .eq(
-      'id',
-      wishlistItem.id
-    )
+    .eq('id', wishlistItem.id)
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) {
     throw error
+  }
+
+  if (!data) {
+    throw new Error(
+      'Wishlist item could not be updated.'
+    )
   }
 
   return mapDbWishlistToUi(
@@ -823,23 +801,46 @@ export async function updateWishlistItem(
 export async function deleteWishlistItem(
   wishlistId
 ) {
-  // UI sends WL-001.
-  // Convert WL-001 -> real UUID.
+  // Accept WL-001 or UUID
+
+  let wishlistItem = null
 
   const {
-    data: wishlistItem,
-    error: findError,
+    data: byId,
+    error: byIdError,
   } = await supabase
     .from('wishlist_items')
     .select('id')
-    .eq(
-      'wishlist_code',
-      wishlistId
-    )
-    .single()
+    .eq('id', wishlistId)
+    .maybeSingle()
 
-  if (findError) {
-    throw findError
+  if (byIdError) {
+    throw byIdError
+  }
+
+  if (byId) {
+    wishlistItem = byId
+  } else {
+    const {
+      data: byCode,
+      error: byCodeError,
+    } = await supabase
+      .from('wishlist_items')
+      .select('id')
+      .eq('wishlist_code', wishlistId)
+      .maybeSingle()
+
+    if (byCodeError) {
+      throw byCodeError
+    }
+
+    wishlistItem = byCode
+  }
+
+  if (!wishlistItem) {
+    throw new Error(
+      `Wishlist item "${wishlistId}" not found.`
+    )
   }
 
   const {
@@ -849,10 +850,7 @@ export async function deleteWishlistItem(
     .update({
       is_active: false,
     })
-    .eq(
-      'id',
-      wishlistItem.id
-    )
+    .eq('id', wishlistItem.id)
 
   if (error) {
     throw error
@@ -862,65 +860,243 @@ export async function deleteWishlistItem(
 // =====================================================================
 // MOVE WISHLIST -> LIBRARY
 // =====================================================================
+//
+// Accepts:
+//   WL-001
+//   OR Supabase UUID
+//
+// Does NOT use RPC.
+//
+// Steps:
+//   1. Find wishlist item
+//   2. Find highest soft-deleted RV code
+//   3. Reuse that book OR create a new one
+//   4. Mark wishlist item as moved
+//
+// =====================================================================
 
 export async function addWishlistItemToLibrary(
   wishlistId
 ) {
   // ---------------------------------------------------------------
-  // UI gives WL-001.
-  // RPC needs the real Supabase UUID.
+  // 1. Find wishlist item
   // ---------------------------------------------------------------
 
+  let wishlistItem = null
+
+  // First try UUID
   const {
-    data: wishlistItem,
-    error: findError,
+    data: byId,
+    error: byIdError,
   } = await supabase
     .from('wishlist_items')
     .select('*')
-    .eq(
-      'wishlist_code',
-      wishlistId
-    )
-    .single()
+    .eq('id', wishlistId)
+    .maybeSingle()
 
-  if (findError) {
-    throw findError
+  if (byIdError) {
+    throw byIdError
+  }
+
+  if (byId) {
+    wishlistItem = byId
+  } else {
+    // Then try WL-001
+    const {
+      data: byCode,
+      error: byCodeError,
+    } = await supabase
+      .from('wishlist_items')
+      .select('*')
+      .eq('wishlist_code', wishlistId)
+      .maybeSingle()
+
+    if (byCodeError) {
+      throw byCodeError
+    }
+
+    wishlistItem = byCode
   }
 
   if (!wishlistItem) {
     throw new Error(
-      'Wishlist item not found.'
+      `Wishlist item "${wishlistId}" not found.`
     )
-  }
-
-  // ---------------------------------------------------------------
-  // Call Supabase RPC with UUID.
-  // ---------------------------------------------------------------
-
-  const {
-    data,
-    error,
-  } = await supabase.rpc(
-    'add_wishlist_item_to_library',
-    {
-      p_wishlist_id:
-        wishlistItem.id,
-    }
-  )
-
-  if (error) {
-    throw error
   }
 
   if (
-    data?.status ===
-    'error'
+    wishlistItem.added_to_library === true
   ) {
     throw new Error(
-      data.message ||
-        'Unable to move wishlist item to library.'
+      'This wishlist item has already been moved to the library.'
     )
   }
 
-  return data
+  // ---------------------------------------------------------------
+  // 2. Find reusable deleted book
+  // ---------------------------------------------------------------
+
+  const {
+    data: inactiveBooks,
+    error: inactiveError,
+  } = await supabase
+    .from('books')
+    .select('*')
+    .eq('is_active', false)
+    .order('book_code', {
+      ascending: false,
+    })
+
+  if (inactiveError) {
+    throw inactiveError
+  }
+
+  let reusableBook = null
+
+  for (const book of inactiveBooks || []) {
+    if (
+      /^RV-\d+$/.test(
+        book.book_code || ''
+      )
+    ) {
+      reusableBook = book
+      break
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // 3. Prepare book payload
+  // ---------------------------------------------------------------
+
+  const payload = {
+    title:
+      wishlistItem.title?.trim() ||
+      'Untitled',
+
+    author:
+      wishlistItem.author?.trim() ||
+      null,
+
+    genre:
+      wishlistItem.genre?.trim() ||
+      null,
+
+    language:
+      wishlistItem.language?.trim() ||
+      null,
+
+    shelf: null,
+
+    read_status: 'Unread',
+
+    rating: null,
+
+    notes:
+      wishlistItem.notes?.trim() ||
+      null,
+
+    status: 'available',
+
+    is_active: true,
+  }
+
+  let libraryBook = null
+
+  // ---------------------------------------------------------------
+  // 4. Reuse deleted RV code
+  // ---------------------------------------------------------------
+
+  if (reusableBook) {
+    const {
+      data: restored,
+      error,
+    } = await supabase
+      .from('books')
+      .update(payload)
+      .eq('id', reusableBook.id)
+      .select()
+      .maybeSingle()
+
+    if (error) {
+      throw error
+    }
+
+    if (!restored) {
+      throw new Error(
+        'Failed to restore deleted book.'
+      )
+    }
+
+    libraryBook = restored
+  }
+
+  // ---------------------------------------------------------------
+  // 5. No deleted book -> create new RV code
+  // ---------------------------------------------------------------
+
+  if (!libraryBook) {
+    const book_code =
+      await nextBookCode()
+
+    const {
+      data: inserted,
+      error,
+    } = await supabase
+      .from('books')
+      .insert({
+        ...payload,
+        book_code,
+      })
+      .select()
+      .maybeSingle()
+
+    if (error) {
+      throw error
+    }
+
+    if (!inserted) {
+      throw new Error(
+        'Failed to create library book.'
+      )
+    }
+
+    libraryBook = inserted
+  }
+
+  // ---------------------------------------------------------------
+  // 6. Mark wishlist item as moved
+  // ---------------------------------------------------------------
+
+  const {
+    data: updatedWishlist,
+    error: wishlistUpdateError,
+  } = await supabase
+    .from('wishlist_items')
+    .update({
+      added_to_library: true,
+      is_active: false,
+    })
+    .eq('id', wishlistItem.id)
+    .select()
+    .maybeSingle()
+
+  if (wishlistUpdateError) {
+    throw wishlistUpdateError
+  }
+
+  // ---------------------------------------------------------------
+  // 7. Return result
+  // ---------------------------------------------------------------
+
+  return {
+    status: 'success',
+
+    book: mapDbBookToUi(
+      libraryBook,
+      null
+    ),
+
+    wishlistItem:
+      updatedWishlist || null,
+  }
 }
