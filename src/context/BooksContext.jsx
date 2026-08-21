@@ -1,10 +1,3 @@
-// Same public interface as the V1 BooksContext.
-// V2 uses Supabase internally.
-//
-// UI normally uses book_code (RV-001, RV-002...).
-// For safety, mutation functions also accept the real Supabase UUID
-// because moved wishlist books can temporarily carry dbId/id values.
-
 import React, {
   createContext,
   useContext,
@@ -23,15 +16,16 @@ export function BooksProvider({ children }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // ================================================================
+  // ============================================================
   // REFRESH
-  // ================================================================
+  // ============================================================
 
   const refresh = useCallback(async () => {
     try {
       setLoading(true)
 
-      const data = await storage.fetchBooks()
+      const data =
+        await storage.fetchBooks()
 
       setBooks(data)
       setError(null)
@@ -51,18 +45,16 @@ export function BooksProvider({ children }) {
     refresh()
   }, [refresh])
 
-  // ================================================================
+  // ============================================================
   // FIND BOOK
-  // ================================================================
   //
-  // Normal case:
-  //   id = RV-286
+  // Accept BOTH:
+  // RV-286
+  // Supabase UUID
   //
-  // Moved wishlist / stale modal case:
-  //   id = Supabase UUID
-  //
-  // Accept both.
-  // ================================================================
+  // This prevents ID mismatch between App.jsx,
+  // BookDetailModal and BooksContext.
+  // ============================================================
 
   const findBook = useCallback(
     (id) => {
@@ -73,6 +65,20 @@ export function BooksProvider({ children }) {
       )
 
       if (!book) {
+        console.error(
+          'Book not found.',
+          {
+            requestedId: id,
+            availableBooks: books.map(
+              (b) => ({
+                id: b.id,
+                dbId: b.dbId,
+                title: b.title,
+              })
+            ),
+          }
+        )
+
         throw new Error(
           `Book ${id} not found in current list.`
         )
@@ -83,22 +89,21 @@ export function BooksProvider({ children }) {
     [books]
   )
 
-  // ================================================================
+  // ============================================================
   // ADD BOOK
-  // ================================================================
+  // ============================================================
 
   const addBook = useCallback(
     async (data) => {
       await storage.addBook(data)
-
       await refresh()
     },
     [refresh]
   )
 
-  // ================================================================
+  // ============================================================
   // UPDATE BOOK
-  // ================================================================
+  // ============================================================
 
   const updateBook = useCallback(
     async (id, updates) => {
@@ -114,9 +119,9 @@ export function BooksProvider({ children }) {
     [findBook, refresh]
   )
 
-  // ================================================================
+  // ============================================================
   // DELETE BOOK
-  // ================================================================
+  // ============================================================
 
   const deleteBook = useCallback(
     async (id) => {
@@ -131,9 +136,9 @@ export function BooksProvider({ children }) {
     [findBook, refresh]
   )
 
-  // ================================================================
+  // ============================================================
   // ISSUE BOOK
-  // ================================================================
+  // ============================================================
 
   const issueBook = useCallback(
     async (
@@ -160,9 +165,9 @@ export function BooksProvider({ children }) {
     [findBook, refresh]
   )
 
-  // ================================================================
+  // ============================================================
   // RETURN BOOK
-  // ================================================================
+  // ============================================================
 
   const returnBook = useCallback(
     async (id) => {
@@ -170,7 +175,7 @@ export function BooksProvider({ children }) {
 
       if (!book.activeLoanId) {
         throw new Error(
-          `Book ${id} has no active loan to return.`
+          `Book ${book.id} has no active loan to return.`
         )
       }
 
@@ -183,9 +188,9 @@ export function BooksProvider({ children }) {
     [findBook, refresh]
   )
 
-  // ================================================================
+  // ============================================================
   // STATS
-  // ================================================================
+  // ============================================================
 
   const stats = useMemo(() => {
     const total = books.length
@@ -198,15 +203,14 @@ export function BooksProvider({ children }) {
 
     return {
       total,
-      available:
-        total - borrowed,
+      available: total - borrowed,
       borrowed,
     }
   }, [books])
 
-  // ================================================================
+  // ============================================================
   // CONTEXT VALUE
-  // ================================================================
+  // ============================================================
 
   const value = useMemo(
     () => ({
@@ -216,6 +220,10 @@ export function BooksProvider({ children }) {
       error,
 
       refresh,
+
+      // Keep both names available
+      // so existing App.jsx code works.
+      refreshBooks: refresh,
 
       addBook,
       updateBook,
@@ -238,17 +246,11 @@ export function BooksProvider({ children }) {
   )
 
   return (
-    <BooksContext.Provider
-      value={value}
-    >
+    <BooksContext.Provider value={value}>
       {children}
     </BooksContext.Provider>
   )
 }
-
-// ================================================================
-// HOOK
-// ================================================================
 
 export function useBooks() {
   const ctx =
