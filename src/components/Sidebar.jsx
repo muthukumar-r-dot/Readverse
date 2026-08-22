@@ -151,7 +151,7 @@ export default function Sidebar({
                 : 'text-white/75 hover:bg-white/10'
             }`}
           >
-            ♥ Wishlist
+             <span className="text-red-500 text-lg font-bold">♥</span> Wishlist
           </button>
 
           {/* Wishlist submenu */}
