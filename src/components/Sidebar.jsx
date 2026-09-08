@@ -52,22 +52,50 @@ export default function Sidebar({
         </div>
 
         {/* Stats */}
-        <div className="px-6 py-5 border-b border-white/10 grid grid-cols-3 gap-2">
-          <StatBlock label="Total" value={stats.total} />
+<div className="px-6 py-5 border-b border-white/10">
 
-          <StatBlock
-            label="Available"
-            value={stats.available}
-            accent="text-forest-light"
-          />
+  {/* Main Stats */}
+  <div className="grid grid-cols-3 gap-3">
+    <StatBlock
+      label="Total"
+      value={stats.total}
+    />
 
-          <StatBlock
-            label="Borrowed"
-            value={stats.borrowed}
-            accent="text-ochre-light"
-          />
-        </div>
+    <StatBlock
+      label="Available"
+      value={stats.available}
+      accent="text-forest-light"
+    />
 
+    <StatBlock
+      label="Borrowed"
+      value={stats.borrowed}
+      accent="text-ochre-light"
+    />
+  </div>
+
+  {/* Read / Unread Stats */}
+  <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10">
+    <StatBlock
+      label="Read"
+      value={stats.read ?? 0}
+      accent="text-green-300"
+    />
+
+    <StatBlock
+      label="Unread"
+      value={stats.unread ?? 0}
+      accent="text-yellow-300"
+    />
+    <StatBlock
+      label="Current Reading"
+      value={stats.currentreading ?? 0}
+      accent="text-yellow-300"
+    />
+
+  </div>
+
+</div>
         {/* Navigation */}
         <nav className="px-4 py-5 flex-1 overflow-y-auto scrollbar-thin">
           <p className="px-2 pb-2 font-mono text-[11px] tracking-[0.2em] text-white/40 uppercase">
@@ -151,7 +179,10 @@ export default function Sidebar({
                 : 'text-white/75 hover:bg-white/10'
             }`}
           >
-             <span className="text-red-500 text-lg font-bold">♥</span> Wishlist
+            <span className="text-red-500 text-lg font-bold">
+              ♥
+            </span>{' '}
+            Wishlist
           </button>
 
           {/* Wishlist submenu */}

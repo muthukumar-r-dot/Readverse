@@ -189,24 +189,49 @@ export function BooksProvider({ children }) {
   )
 
   // ============================================================
-  // STATS
-  // ============================================================
+// STATS
+// ============================================================
 
-  const stats = useMemo(() => {
-    const total = books.length
+const stats = useMemo(() => {
+  const total = books.length
 
-    const borrowed =
-      books.filter(
-        (b) =>
-          b.borrowStatus === 'Borrowed'
-      ).length
+  const borrowed =
+    books.filter(
+      (b) =>
+        b.borrowStatus === 'Borrowed'
+    ).length
 
-    return {
-      total,
-      available: total - borrowed,
-      borrowed,
-    }
-  }, [books])
+  const read =
+    books.filter(
+      (b) =>
+        String(b.readStatus || '')
+          .trim()
+          .toLowerCase() === 'read'
+    ).length
+
+  const unread =
+    books.filter(
+      (b) =>
+        String(b.readStatus || '')
+          .trim()
+          .toLowerCase() === 'unread'
+    ).length
+
+   const currentreading = books.filter((b) =>
+  ['currently reading', 'currentlyreading'].includes(
+    String(b.readStatus || '').trim().toLowerCase()
+  )
+).length
+
+  return {
+    total,
+    available: total - borrowed,
+    borrowed,
+    read,
+    unread,
+    currentreading,
+  }
+}, [books])
 
   // ============================================================
   // CONTEXT VALUE
