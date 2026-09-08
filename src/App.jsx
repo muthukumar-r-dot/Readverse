@@ -77,6 +77,35 @@ export default function App() {
       ) {
         return false
       }
+      const readStatus = String(
+      b.readStatus || ''
+      )
+  .trim()
+  .toLowerCase()
+
+if (
+  filter === 'read' &&
+  readStatus !== 'read'
+) {
+  return false
+}
+
+if (
+  filter === 'unread' &&
+  readStatus !== 'unread'
+) {
+  return false
+}
+
+if (
+  filter === 'currentreading' &&
+  ![
+    'currently reading',
+    'currentlyreading',
+  ].includes(readStatus)
+) {
+  return false
+}
 
       if (!q) return true
 

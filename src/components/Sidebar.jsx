@@ -4,6 +4,9 @@ const FILTERS = [
   { key: 'all', label: 'All books' },
   { key: 'available', label: 'Available' },
   { key: 'borrowed', label: 'Borrowed' },
+  { key: 'read', label: 'Read' },
+  { key: 'unread', label: 'Unread' },
+  { key: 'currentreading', label: 'Current Reading' },
 ]
 
 export default function Sidebar({
@@ -149,6 +152,23 @@ export default function Sidebar({
                         {stats.borrowed}
                       </span>
                     )}
+                    {f.key === 'read' && (
+  <span className="float-right tabular-nums opacity-70">
+    {stats.read}
+  </span>
+)}
+
+{f.key === 'unread' && (
+  <span className="float-right tabular-nums opacity-70">
+    {stats.unread}
+  </span>
+)}
+
+{f.key === 'currentreading' && (
+  <span className="float-right tabular-nums opacity-70">
+    {stats.currentreading}
+  </span>
+)}
                   </button>
                 </li>
               ))}
